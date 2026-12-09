@@ -1,6 +1,6 @@
 """Live facial capture using OpenSeeFace (https://github.com/emilianavt/OpenSeeFace).
 
-Same UDP output as face_capture.py (MediaPipe) so Blender/Unity are unchanged.
+Same UDP output as face_capture_mediapipe.py (MediaPipe).
 
 OpenSeeFace does NOT output the 52 ARKit blendshapes. It outputs 14 coarse
 features (eyes, eyebrows, mouth open/wide/corners), which are mapped
@@ -15,12 +15,10 @@ Run:  python face_capture_openseeface.py [--port 9010]
 Keys: C = recalibrate, Q = quit
 """
 
-import argparse
-import os
 import sys
 import time
-
 import cv2
+from pathlib import Path
 
 from mocap_common import (
     BASE_DIR, MocapLink, MocapProcessor, clip01, empty_blendshapes,
@@ -30,24 +28,40 @@ from mocap_common import (
 CONFIG = load_config()
 OSF = CONFIG.get("openseeface", {})
 
-
 def import_tracker():
-    path = OSF.get("path", "OpenSeeFace")
-    if not os.path.isabs(path):
-        path = os.path.join(BASE_DIR, path)
+    """Load the OpenSeeFace tracker from its configured directory.
 
-    if not os.path.exists(os.path.join(path, "tracker.py")):
-        raise SystemExit(
-            f"OpenSeeFace not found at {path}\n"
-            "Download it from https://github.com/emilianavt/OpenSeeFace "
-            "and set openseeface.path in config.json.")
+    Relative paths are resolved against the project directory rather
+    than the current working directory, allowing portable execution.
+    """
+    tracker_path = Path(OSF.get("path", "Capture/OpenSeeFace"))
 
-    sys.path.insert(0, path)
-    from tracker import Tracker           # noqa: E402
+    if not tracker_path.is_absolute():
+        tracker_path = BASE_DIR / tracker_path
+
+    tracker_file = tracker_path / "tracker.py"
+
+    if not tracker_file.is_file():
+        raise FileNotFoundError(
+            f"OpenSeeFace tracker not found: {tracker_file}\n"
+            "Check openseeface.path in config.json."
+        )
+
+    # OpenSeeFace is an external dependency, so its directory is added
+    # to the module search path instead of copying its source files.
+    sys.path.insert(0, str(tracker_path))
+
+    from tracker import Tracker
+
     return Tracker
 
 
 def get_gain():
+    """Return expression scaling factors with configuration overrides.
+
+    Default gains provide initial mappings; config.json allows users
+    to tune individual expressions without editing Python source.
+    """
     gain = {
         "blink": 1.0, "eye_wide": 0.5, "jaw": 1.0, "wide": 1.0,
         "pucker": 1.0, "smile": 1.0, "smile_sign": -1.0, "brow": 1.0,
@@ -95,10 +109,11 @@ def features_to_blendshapes(feat, gain):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=None)
-    args = parser.parse_args()
+    """Run the OpenSeeFace facial capture application.
 
+    Initializes the camera, tracker, calibration processor, and UDP
+    connection. Captures frames until the user exits.
+    """
     Tracker = import_tracker()
 
     cam = CONFIG["camera"]
@@ -126,7 +141,7 @@ def main():
     gain = get_gain()
 
     processor = MocapProcessor(CONFIG["tracking"])
-    link = MocapLink(CONFIG["network"], "openseeface", args.port)
+    link = MocapLink(CONFIG["network"], "openseeface")
 
     print("OPENSEEFACE CAPTURE ->", link.ip, link.port)
     print("C = Recalibrate, Q = Quit")

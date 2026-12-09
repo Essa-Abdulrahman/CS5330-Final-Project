@@ -1,23 +1,38 @@
+"""Live facial capture using MediaPipe Face Landmarker.
+
+Extracts 52 facial blendshapes and sends normalized facial tracking
+data to Blender or Unity through the shared UDP protocol.
+
+All paths and tracking parameters are loaded from config.json.
+
+Run:
+    python face_capture_mediapipe.py
+
+Controls:
+    C = Recalibrate
+    Q or ESC = Quit
+"""
+
 import cv2
 import mediapipe as mp
 import numpy as np
 import json
 import time
-import os
-import socket
-import uuid
 
-from calibration import FaceCalibration
-from smoothing import ExponentialSmoother
+#import socket
+#import uuid
 
+from mocap_common import (
+    BASE_DIR,
+    MocapLink,
+    MocapProcessor,
+    clip01,
+    load_config,
+)
 
 # CONFIGURATION
 # ==========================================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(BASE_DIR,"config.json")
-
-with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-    CONFIG = json.load(f)
+CONFIG = load_config()
 
 CAMERA = CONFIG["camera"]
 MP_CONFIG = CONFIG["mediapipe"]
@@ -26,54 +41,48 @@ TRACKING = CONFIG["tracking"]
 DISPLAY = CONFIG["display"]
 OUTPUT = CONFIG["output"]
 
-MODEL_PATH = os.path.join(BASE_DIR, MP_CONFIG["model_path"])
-OUTPUT_FILE = os.path.join(BASE_DIR, OUTPUT["file"])
-
-CAMERA_INDEX = CAMERA["index"]
-FRAME_WIDTH = CAMERA["width"]
-FRAME_HEIGHT = CAMERA["height"]
-
-UDP_IP = NETWORK["ip"]
-UDP_PORT = NETWORK["port"]
-
-SEND_HZ = NETWORK["send_hz"]
-SEND_INTERVAL = 1.0 / SEND_HZ
-
-SESSION_ID = str(uuid.uuid4())
-
+MODEL_PATH = BASE_DIR / MP_CONFIG["model_path"]
+OUTPUT_FILE = BASE_DIR / OUTPUT["file"]
 
 # MEDIAPIPE SETUP
 # ==========================================
-BaseOptions = mp.tasks.BaseOptions
-FaceLandmarker = (mp.tasks.vision.FaceLandmarker)
-FaceLandmarkerOptions = (mp.tasks.vision.FaceLandmarkerOptions)
-RunningMode = mp.tasks.vision.RunningMode
 
+def create_landmarker_options():
+    """Create MediaPipe Face Landmarker configuration.
 
-options = FaceLandmarkerOptions(
-    base_options=BaseOptions(model_asset_path=MODEL_PATH),
-    running_mode=RunningMode.VIDEO,
-    num_faces=MP_CONFIG["num_faces"],
-    min_face_detection_confidence=(MP_CONFIG["detection_confidence"]),
-    min_face_presence_confidence=(MP_CONFIG["presence_confidence"]),
-    min_tracking_confidence=(MP_CONFIG["tracking_confidence"]),
-    output_face_blendshapes=True
-    #, output_facial_transformation_matrixes=True
-)
-
-
-# TRACKING MODULES
-# ==========================================
-calibration = FaceCalibration(TRACKING["calibration_frames"])
-
-# Expressions need much lighter smoothing than head pose, otherwise fast
-# movements such as a quick mouth open/close get flattened out.
-expression_smoother = ExponentialSmoother(TRACKING.get("expression_alpha", 0.95))
+    VIDEO mode is used because frames arrive continuously from a
+    webcam. Blendshape output is enabled for facial expression tracking.
+    """
+    return mp.tasks.vision.FaceLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(
+            model_asset_path=str(MODEL_PATH)
+        ),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO,
+        num_faces=MP_CONFIG["num_faces"],
+        min_face_detection_confidence=(
+            MP_CONFIG["detection_confidence"]
+        ),
+        min_face_presence_confidence=(
+            MP_CONFIG["presence_confidence"]
+        ),
+        min_tracking_confidence=(
+            MP_CONFIG["tracking_confidence"]
+        ),
+        output_face_blendshapes=True,
+    )
 
 # BLENDSHAPE EXTRACTION
 # ==========================================
 def extract_blendshapes(result):
+    """Extract normalized facial blendshapes from a MediaPipe result.
 
+    Args:
+        result: MediaPipe FaceLandmarkerResult.
+
+    Returns:
+        Dictionary mapping blendshape names to values in [0, 1].
+        Returns an empty dictionary if no blendshapes are available.
+    """
     blendshapes = {}
 
     if not result.face_blendshapes:
@@ -91,6 +100,15 @@ def extract_blendshapes(result):
 # CONTROL EXTRACTION
 # ==========================================
 def extract_controls(result):
+    """Extract and process facial controls from a tracking result.
+
+    Args:
+        result: MediaPipe FaceLandmarkerResult.
+        processor: Shared MocapProcessor instance.
+
+    Returns:
+        Processed facial controls, or None if no face is detected.
+    """
     if not result.face_landmarks:
         return None
     if not result.face_blendshapes:
@@ -101,7 +119,8 @@ def extract_controls(result):
     blendshapes = extract_blendshapes(result)
     if not blendshapes:
         return None
-    
+
+    return processor.process(blendshapes)
     # Calibration
     # --------------------------------------
     if not calibration.calibrated:
@@ -129,7 +148,11 @@ def extract_controls(result):
 # VISUALIZATION
 # ==========================================
 def draw_controls(frame, controls):
+    """Draw facial expression values and calibration status.
 
+    Two columns are used to keep all 52 blendshape values readable
+    within the camera preview.
+    """
     if controls is None:
         cv2.putText(frame, "NO FACE", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
         return frame
