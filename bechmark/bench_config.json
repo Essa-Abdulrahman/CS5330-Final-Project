@@ -1,0 +1,11 @@
+{
+    "fps": 30,
+    "alpha": [0.2, 0.45, 0.7],
+    "default_smooth_alpha": 0.45,
+    "spike_threshold": 0.15,
+    "q_window": 9,
+    "min_range": 0.01,
+    "neutral_start": 2.0,
+    "neutral_end": 7.0,
+    "response_threshold": 0.15
+}

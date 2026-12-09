@@ -1,0 +1,61 @@
+
+{
+    "camera": {
+        "index": 1,
+        "width": 1280,
+        "height": 720,
+        "backend": "DSHOW"
+    },
+
+    "mediapipe": {
+        "model_path": "face_landmarker.task",
+        "num_faces": 1,
+        "detection_confidence": 0.5,
+        "presence_confidence": 0.5,
+        "tracking_confidence": 0.5
+    },
+
+    "network": {
+        "ip": "127.0.0.1",
+        "port": 9010,
+        "send_hz": 60
+    },
+
+    "tracking": {
+        "calibration_frames": 30,
+        "smoothing_alpha": 0.45,
+        "expression_alpha": 1,
+        "apply_neutral": true
+    },
+
+    "openseeface": {
+        "path": "C:/Users/Eisa_XPS/Desktop/Final_Project_2/Capture/OpenSeeFace",
+        "model_type": 3,
+        "max_threads": 4,
+        "width": 640,
+        "height": 480,
+        "gain": {}
+    },
+
+    "openface": {
+        "exe": "C:/Users/Eisa_XPS/Desktop/Final_Project_2/Capture/OpenFace/FeatureExtraction.exe",
+        "out_dir": "openface_out",
+        "width": 640,
+        "height": 480,
+        "verbose": true,
+        "au_scale": 3.0,
+        "min_confidence": 0.5
+    },
+
+    "display": {
+        "show_landmarks": true,
+        "show_controls": true,
+        "mirror_preview": true
+    },
+
+    "output": {
+        "save_json": true,
+        "file": "controls.json",
+        "save_hz": 10
+    }
+}

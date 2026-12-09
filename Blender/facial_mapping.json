@@ -1,0 +1,85 @@
+
+{
+    "objects": {
+        "face": "Face"
+    },
+
+    "facial": {
+        "enabled": true,
+
+        "default_multiplier": 1.0,
+
+            "shape_keys": 
+                            
+                    {
+                        "browDownLeft": "browDownLeft",
+                        "browDownRight": "browDownRight",
+                        "browInnerUp": "browInnerUp",
+                        "browOuterUpLeft": "browOuterUpLeft",
+                        "browOuterUpRight": "browOuterUpRight",
+
+                        "cheekPuff": "cheekPuff",
+                        "cheekSquintLeft": "cheekSquintLeft",
+                        "cheekSquintRight": "cheekSquintRight",
+
+                        "eyeBlinkLeft": "eyeBlinkLeft",
+                        "eyeBlinkRight": "eyeBlinkRight",
+                        "eyeLookDownLeft": "eyeLookDownLeft",
+                        "eyeLookDownRight": "eyeLookDownRight",
+                        "eyeLookInLeft": "eyeLookInLeft",
+                        "eyeLookInRight": "eyeLookInRight",
+                        "eyeLookOutLeft": "eyeLookOutLeft",
+                        "eyeLookOutRight": "eyeLookOutRight",
+                        "eyeLookUpLeft": "eyeLookUpLeft",
+                        "eyeLookUpRight": "eyeLookUpRight",
+                        "eyeSquintLeft": "eyeSquintLeft",
+                        "eyeSquintRight": "eyeSquintRight",
+                        "eyeWideLeft": "eyeWideLeft",
+                        "eyeWideRight": "eyeWideRight",
+
+                        "jawForward": "jawForward",
+                        "jawLeft": "jawLeft",
+                        "jawOpen": "jawOpen",
+                        "jawRight": "jawRight",
+
+                        "mouthClose": "mouthClose",
+                        "mouthDimpleLeft": "mouthDimpleLeft",
+                        "mouthDimpleRight": "mouthDimpleRight",
+                        "mouthFrownLeft": "mouthFrownLeft",
+                        "mouthFrownRight": "mouthFrownRight",
+                        "mouthFunnel": "mouthFunnel",
+                        "mouthLeft": "mouthLeft",
+                        "mouthLowerDownLeft": "mouthLowerDownLeft",
+                        "mouthLowerDownRight": "mouthLowerDownRight",
+                        "mouthPressLeft": "mouthPressLeft",
+                        "mouthPressRight": "mouthPressRight",
+                        "mouthPucker": "mouthPucker",
+                        "mouthRight": "mouthRight",
+                        "mouthRollLower": "mouthRollLower",
+                        "mouthRollUpper": "mouthRollUpper",
+                        "mouthShrugLower": "mouthShrugLower",
+                        "mouthShrugUpper": "mouthShrugUpper",
+                        "mouthSmileLeft": "mouthSmileLeft",
+                        "mouthSmileRight": "mouthSmileRight",
+                        "mouthStretchLeft": "mouthStretchLeft",
+                        "mouthStretchRight": "mouthStretchRight",
+                        "mouthUpperUpLeft": "mouthUpperUpLeft",
+                        "mouthUpperUpRight": "mouthUpperUpRight",
+
+                        "noseSneerLeft": "noseSneerLeft",
+                        "noseSneerRight": "noseSneerRight",
+
+                        "tongueOut": "tongueOut"
+                    }
+
+    },
+
+    "smoothing": {
+        "face_alpha": 1.0
+    },
+
+    "recording": {
+        "fps": 30,
+        "start_frame": 1
+    }
+}
