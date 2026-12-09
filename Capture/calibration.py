@@ -3,23 +3,40 @@ import numpy as np
 
 
 class FaceCalibration:
-    """Neutral-expression calibration on blendshape values."""
+    """Estimate neutral facial expressions from blendshape samples.
 
+    Collects facial blendshape measurements over a configurable
+    number of frames and calculates their average as the neutral
+    expression reference.
+    """
     def __init__(self, required_frames=30):
-        self.required_frames = required_frames
+        """Initialize neutral calibration.
 
+        Args:
+            required_frames: Number of frames required to calculate
+                the neutral facial expression.
+        """
+        self.required_frames = required_frames
         self.samples = []
         self.neutral_blendshapes = {}
 
         self.calibrated = False
 
     def reset(self):
+        """Reset calibration to allow a new neutral-face measurement."""
         self.samples.clear()
         self.neutral_blendshapes = {}
         self.calibrated = False
 
     def add_sample(self, blendshapes):
+        """Add a facial blendshape sample to the calibration dataset.
 
+        Args:
+            blendshapes: Dictionary containing facial channel values.
+
+        Returns:
+            True if calibration is complete, otherwise False.
+        """
         if self.calibrated:
             return True
         if not blendshapes:
@@ -39,6 +56,11 @@ class FaceCalibration:
         return self.calibrated
 
     def calculate_neutral(self):
+        """Calculate the average neutral value for each blendshape.
+
+        Missing channels are treated as zero so all samples contribute
+        consistently to the neutral reference.
+        """
         if not self.samples:
             return
 
@@ -50,17 +72,36 @@ class FaceCalibration:
             self.neutral_blendshapes[name] = float(np.mean(values))
 
     def get_neutral(self):
+        """Return a copy of the calibrated neutral blendshape values.
 
+        Returns:
+            Dictionary of neutral values, or an empty dictionary
+            if calibration has not finished.
+        """
         if not self.calibrated:
             return {}
 
         return self.neutral_blendshapes.copy()
 
     def apply(self, blendshapes):
-        """Remap so the neutral face reads 0 and full expression reads 1.
+        """Normalize blendshape values relative to the neutral face.
 
-        value' = clip((value - neutral) / (1 - neutral), 0, 1)
-        Before calibration finishes, values pass through unchanged.
+        The neutral reference is mapped to zero and the maximum
+        expression value is mapped to one.
+
+        Formula:
+            normalized = (value - neutral) / (1 - neutral)
+
+        Values are clipped to the range [0, 1].
+
+        Before calibration finishes, the original values pass
+        through unchanged.
+
+        Args:
+            blendshapes: Dictionary of current facial blendshape values.
+
+        Returns:
+            Dictionary of normalized facial blendshape values.
         """
         if not self.calibrated:
             return blendshapes

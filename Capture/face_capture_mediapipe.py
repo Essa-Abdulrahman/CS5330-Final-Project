@@ -13,20 +13,24 @@ Controls:
     Q or ESC = Quit
 """
 
+
+from os import link
+from platform import processor
+
 import cv2
 import mediapipe as mp
 import numpy as np
 import json
 import time
 
-#import socket
-#import uuid
+# import socket
+# import uuid
+# from platform import processor
 
 from mocap_common import (
     BASE_DIR,
     MocapLink,
     MocapProcessor,
-    clip01,
     load_config,
 )
 
@@ -40,6 +44,10 @@ NETWORK = CONFIG["network"]
 TRACKING = CONFIG["tracking"]
 DISPLAY = CONFIG["display"]
 OUTPUT = CONFIG["output"]
+
+CAMERA_INDEX=CAMERA["index"]
+FRAME_WIDTH=CAMERA["width"]
+FRAME_HEIGHT=CAMERA["height"]
 
 MODEL_PATH = BASE_DIR / MP_CONFIG["model_path"]
 OUTPUT_FILE = BASE_DIR / OUTPUT["file"]
@@ -99,7 +107,7 @@ def extract_blendshapes(result):
 
 # CONTROL EXTRACTION
 # ==========================================
-def extract_controls(result):
+def extract_controls(result, processor):
     """Extract and process facial controls from a tracking result.
 
     Args:
@@ -121,29 +129,7 @@ def extract_controls(result):
         return None
 
     return processor.process(blendshapes)
-    # Calibration
-    # --------------------------------------
-    if not calibration.calibrated:
-        calibration.add_sample(blendshapes)
 
-    # Remap so the neutral face reads 0 (set apply_neutral=false in
-    # config.json to send raw MediaPipe values instead).
-    if TRACKING.get("apply_neutral", True):
-        blendshapes = calibration.apply(blendshapes)
-
-    # Smooth expressions
-    # --------------------------------------
-    blendshapes = expression_smoother.update_dict(blendshapes)
-    
-    # Return facial tracking data
-    # --------------------------------------
-
-    return {
-        "faceDetected": True,
-        "calibrated": calibration.calibrated,
-        "blendshapes": blendshapes,
-        "neutralBlendshapes": calibration.get_neutral()
-    }
 
 # VISUALIZATION
 # ==========================================
@@ -187,106 +173,53 @@ def draw_controls(frame, controls):
 
     return frame
 
-# RECALIBRATION / REMOTE COMMANDS
-# ==========================================
-def recalibrate():
-    calibration.reset()
-    expression_smoother.reset()
-    print("\nFACIAL RECALIBRATION STARTED\n")
-
-def poll_remote_commands(control_socket):
-    """Drain pending Blender commands. Returns True if a
-    recalibration was requested."""
-
-    recalibrated = False
-
-    while True:
-
-        try:
-            data, _ = control_socket.recvfrom(1024)
-
-        except BlockingIOError:
-            break
-
-        except OSError as error:
-            # Windows reports ICMP "port unreachable" here; ignore.
-            print("Control socket error:", error)
-            break
-
-        try:
-            command = json.loads(data.decode("utf-8"))
-
-        except ValueError as error:
-            print("Bad control command:", error)
-            continue
-
-        if (isinstance(command, dict) and command.get("command") == "calibrate"):
-            recalibrate()
-            recalibrated = True
-
-    return recalibrated
-
-
-# ==========================================
 # MAIN APPLICATION
 # ==========================================
 def main():
 
-    if not os.path.exists(MODEL_PATH):
-        print("ERROR: Face model not found.")
+    if not MODEL_PATH.is_file():
+        print(f"ERROR: Face model not found: {MODEL_PATH}")
         return
     
-    # Camera initialization
-    # --------------------------------------
-    backend = (cv2.CAP_DSHOW if CAMERA.get("backend") == "DSHOW" else cv2.CAP_ANY)
-    cap = cv2.VideoCapture(CAMERA_INDEX, backend)
-
-    if not cap.isOpened():
-        print("ERROR: Could not open camera.")
-        return
-
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
-
-    # UDP initialization
-    # --------------------------------------
-    udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-
-    # Blender-to-capture control channel
-    control_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    control_socket.bind(("127.0.0.1", 9011))
-    control_socket.setblocking(False)
-
-    # Application state
-    # --------------------------------------
-    packet_sequence = 0
-    start_time = time.perf_counter()
-    next_send_time = 0.0
-    last_save_time = 0.0
-
-    print("--------------------------------")
-    print("FACIAL MOCAP CAPTURE")
-    print("--------------------------------")
-    print("UDP:", UDP_IP, UDP_PORT)
-    print("Session:", SESSION_ID)
-    print("Blendshapes: 52")
-    print("C = Recalibrate")
-    print("Q = Quit")
-    print("--------------------------------")
+    processor = MocapProcessor(TRACKING)
+    cap = None
+    link = None
 
     try:
+        # Camera initialization
+        # --------------------------------------
+        backend = (cv2.CAP_DSHOW if CAMERA.get("backend") == "DSHOW" else cv2.CAP_ANY)
+        cap = cv2.VideoCapture(CAMERA_INDEX, backend)
 
-        with FaceLandmarker.create_from_options(
+        if not cap.isOpened():
+            print("ERROR: Could not open camera.")
+            return
+
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
+
+        # UDP initialization
+        # --------------------------------------
+        link = MocapLink(NETWORK, source="mediapipe")
+
+        options = create_landmarker_options()
+
+        start_time = time.perf_counter()
+        last_timestamp = -1
+        last_save_time = 0.0
+        print("--------------------------------")
+        print("FACIAL MOCAP CAPTURE")
+        print("--------------------------------")
+        print("UDP:", NETWORK["ip"], NETWORK["port"])
+        print("Blendshapes: 52")
+        print("C = Recalibrate")
+        print("Q = Quit")
+        print("--------------------------------")
+
+        with mp.tasks.vision.FaceLandmarker.create_from_options(
             options
         ) as landmarker:
-            last_timestamp = -1
-
             while True:
-
-                # Remote commands from Blender (polled every frame).
-                if poll_remote_commands(control_socket):
-                    print("REMOTE RECALIBRATION REQUESTED")
-
                 # Capture frame
                 # ----------------------------------
                 success, frame = cap.read()
@@ -304,31 +237,14 @@ def main():
 
                 last_timestamp = timestamp
                 result = landmarker.detect_for_video(mp_image, timestamp)
-                controls = extract_controls(result)
+                controls = extract_controls(result, processor)
                 now = time.perf_counter()
 
-                # UDP TRANSMISSION
-                # ----------------------------------
-                if now >= next_send_time:
-
-                    packet = {
-                        "sessionId": SESSION_ID,
-                        "sequence": packet_sequence,
-                        "timestamp": time.time(),
-                        "faceDetected": (controls is not None),
-                        **(controls if controls is not None else {})
-                    }
-
-                    message = json.dumps(packet, separators=(",", ":")).encode("utf-8")
-
-                    try:
-                        udp_socket.sendto(message, (UDP_IP, UDP_PORT))
-                        packet_sequence += 1
-
-                    except OSError as error:
-                        print("UDP ERROR:", error)
-
-                    next_send_time = (now + SEND_INTERVAL)
+                if link.poll_commands():
+                    processor.recalibrate()
+                    print("REMOTE RECALIBRATION REQUESTED")
+                
+                link.send(controls)
 
                 # DISPLAY
                 # ----------------------------------
@@ -350,8 +266,8 @@ def main():
 
                     # Save diagnostic data.
                     # ----------------------------------
-                    if (OUTPUT["save_json"] and now - last_save_time >= 1.0 / OUTPUT["save_hz"]):
-
+                    if (OUTPUT["save_json"] and OUTPUT["save_hz"] > 0 and now - last_save_time >= 1.0 / OUTPUT["save_hz"]):
+                        OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
                         with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
                             json.dump(controls, f, indent=2)
                         last_save_time = now
@@ -366,7 +282,7 @@ def main():
                 # LOCAL RECALIBRATION
                 # ----------------------------------
                 if key == ord("c"):
-                    recalibrate()
+                    processor.recalibrate()
                     print("RECALIBRATION STARTED")
 
                 if key == ord("q") or key == 27:
@@ -376,12 +292,13 @@ def main():
         print("CAPTURE ERROR:", error)
 
     finally:
-        cap.release()
-        udp_socket.close()
-        control_socket.close()
+        if cap is not None: cap.release()
+        if link is not None: link.close()
         cv2.destroyAllWindows()
         print("Capture application stopped.")
 
-
 if __name__ == "__main__":
+    print("Camera width:", FRAME_HEIGHT)
+    print("Camera height:", FRAME_WIDTH)
+    print("Camera index:", CAMERA_INDEX)
     main()

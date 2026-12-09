@@ -1,24 +1,21 @@
 
 bl_info = {
     "name": "Facial Mocap Control Center",
-    "author": "Facial Mocap Project",
+    "author": "Essa Abdulrahman",
     "version": (1, 0, 0),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar > Face Mocap",
     "description": "Live facial motion capture control panel",
-    "category": "Animation"
+    "category": "Mocap"
 }
 
 import bpy
 import socket
 import json
 import time
-import os
 
 from bpy.props import (
     StringProperty,
-    BoolProperty,
-    FloatProperty
 )
 
 
