@@ -1,0 +1,11 @@
+# Versions below are the ones this project was developed and benchmarked with (Python 3.13, Windows 11).
+# Capture + benchmark
+mediapipe==1.2.2
+opencv-python==5.0.0.93
+numpy==2.2.3
+# OpenSeeFace back-end (Capture/OpenSeeFace/tracker.py)
+onnxruntime==1.32.0
+pillow==11.1.0
+# Benchmark only
+matplotlib==3.10.0
+psutil==7.2.2
