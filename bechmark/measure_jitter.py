@@ -45,8 +45,6 @@ from bench_common import (
     segments,
     table,
     write_csv,
-    validate_directories,
-    ensure_output_dirs,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -16,8 +16,6 @@ Clips of type 'recoreded_face' (free-form, head turned) have no single target an
 Writes logs/analysis/target_response.csv and prints a per-type summary.
 """
 import os
-import sys
-
 import numpy as np
 
 from bench_common import (
@@ -134,7 +132,6 @@ def main():
             row.append("%.2f" % np.mean(cs) if cs else "-")
             out.append(row)
     table(out, ["type", "mp_range", "mp_select", "mp_resp", "osf_range", "osf_select", "osf_resp", "corr"])
-
 
 if __name__ == "__main__":
     main()

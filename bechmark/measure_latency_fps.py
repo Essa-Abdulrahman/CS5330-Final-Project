@@ -138,7 +138,7 @@ def bench_openseeface(frames, fps, warmup, cfg):
 
 def run_bench():
     import psutil
-    vids = sorted(glob.glob(os.path.join(BENCH_DIR, "*.mp4")))
+    vids = sorted(glob.glob(os.path.join(BENCH_DIR, "Recording", "*.mp4")))
     cfg = load_config()
     if VIDEOS is not None:
         vids = [
@@ -327,7 +327,6 @@ def main():
         run_budget(lags)
 
     print("\nAll requested analyses completed.")
-
 
 if __name__ == "__main__":
     main()

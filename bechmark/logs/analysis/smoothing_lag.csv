@@ -2,6 +2,6 @@ tracker,config,edges,median_ms,IQR_ms,theory_ms
 mediapipe,a0.2,309,96,80-124,133
 mediapipe,a0.45,338,32,25-41,41
 mediapipe,a0.7,348,11,9-15,14
-openseeface,a0.2,354,93,62-157,133
-openseeface,a0.45,419,28,17-49,41
-openseeface,a0.7,448,9,7-13,14
+openseeface,a0.2,346,93,68-171,133
+openseeface,a0.45,421,29,21-60,41
+openseeface,a0.7,442,9,7-15,14
